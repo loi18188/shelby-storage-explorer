@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shelby Storage Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --pink: #FF3D9A;
+    --pink-light: #FF80C0;
+    --dark: #0D0A0F;
+    --darker: #080508;
+    --card: #13101A;
+    --border: rgba(255,61,154,0.2);
+    --border-bright: rgba(255,61,154,0.5);
+    --text: #F0E6FF;
+    --muted: #7A6A8A;
+    --success: #00E5A0;
+    --warning: #FFB800;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--dark);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,61,154,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,61,154,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px; right: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(255,61,154,0.08) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+    animation: pulse 6s ease-in-out infinite;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:0.5;transform:scale(1)} 50%{opacity:1;transform:scale(1.1)} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @keyframes shimmer { 0%{background-position:200% center} 100%{background-position:-200% center} }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+  @keyframes slideIn { from{opacity:0;transform:translateX(-10px)} to{opacity:1;transform:translateX(0)} }
+
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 40px 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 48px;
+    animation: fadeUp 0.6s ease;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 44px; height: 44px;
+    background: var(--pink);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    box-shadow: 0 0 30px rgba(255,61,154,0.4);
+  }
+
+  .logo-text {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .logo-text span {
+    background: linear-gradient(90deg, #FF3D9A, #FF80C0, #FF3D9A);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shimmer 3s linear infinite;
+  }
+
+  .badge {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(255,61,154,0.1);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--pink-light);
+  }
+
+  .badge-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--success);
+    animation: blink 2s ease-in-out infinite;
+  }
+
+  /* API Key section */
+  .section {
+    margin-bottom: 28px;
+    animation: fadeUp 0.6s ease;
+  }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  input[type="text"], input[type="password"] {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input:focus { border-color: var(--pink); box-shadow: 0 0 0 3px rgba(255,61,154,0.1); }
+
+  .btn {
+    background: var(--pink);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    letter-spacing: 0.02em;
+  }
+
+  .btn:hover { background: var(--pink-light); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(255,61,154,0.3); }
+  .btn:active { transform: translateY(0); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--border-bright);
+    color: var(--pink-light);
+  }
+  .btn-outline:hover { background: rgba(255,61,154,0.1); }
+
+  .btn-sm {
+    padding: 7px 14px;
+    font-size: 12px;
+    border-radius: 8px;
+  }
+
+  /* Drop zone */
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: rgba(255,61,154,0.02);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--pink);
+    background: rgba(255,61,154,0.06);
+    transform: scale(1.005);
+  }
+
+  .dropzone-icon { font-size: 40px; margin-bottom: 12px; }
+
+  .dropzone-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .dropzone-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  #fileInput { display: none; }
+
+  /* Progress bar */
+  .progress-wrap {
+    background: rgba(255,61,154,0.1);
+    border-radius: 4px;
+    height: 4px;
+    overflow: hidden;
+    margin-top: 16px;
+    display: none;
+  }
+
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--pink), var(--pink-light));
+    border-radius: 4px;
+    transition: width 0.3s ease;
+    width: 0%;
+  }
+
+  /* File list */
+  .files-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .files-title {
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .file-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 10px;
+  }
+
+  .file-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 8px;
+    transition: all 0.2s;
+    animation: slideIn 0.3s ease;
+  }
+
+  .file-item:hover {
+    border-color: var(--border-bright);
+    background: rgba(255,61,154,0.05);
+  }
+
+  .file-icon {
+    width: 38px; height: 38px;
+    border-radius: 8px;
+    background: rgba(255,61,154,0.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+
+  .file-info { flex: 1; min-width: 0; }
+
+  .file-name {
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 3px;
+  }
+
+  .file-meta {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    gap: 12px;
+  }
+
+  .file-hash {
+    color: var(--pink-light);
+    cursor: pointer;
+  }
+
+  .file-hash:hover { text-decoration: underline; }
+
+  .file-actions { display: flex; gap: 6px; }
+
+  .status-chip {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+
+  .status-ok { background: rgba(0,229,160,0.15); color: var(--success); }
+  .status-uploading { background: rgba(255,184,0,0.15); color: var(--warning); }
+  .status-error { background: rgba(255,61,61,0.15); color: #FF6161; }
+
+  /* Stats bar */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 28px;
+    animation: fadeUp 0.6s ease 0.1s both;
+  }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+  }
+
+  .stat-value {
+    font-size: 22px;
+    font-weight: 800;
+    background: linear-gradient(90deg, var(--pink), var(--pink-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 4px;
+  }
+
+  .stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Log terminal */
+  .terminal {
+    background: var(--darker);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    max-height: 160px;
+    overflow-y: auto;
+    animation: fadeUp 0.6s ease 0.2s both;
+  }
+
+  .log-line {
+    margin-bottom: 4px;
+    animation: slideIn 0.2s ease;
+    line-height: 1.5;
+  }
+
+  .log-time { color: var(--muted); margin-right: 8px; }
+  .log-ok { color: var(--success); }
+  .log-err { color: #FF6161; }
+  .log-info { color: var(--pink-light); }
+  .log-warn { color: var(--warning); }
+
+  /* Loading spinner */
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,61,154,0.3);
+    border-top-color: var(--pink);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px; right: 24px;
+    background: var(--card);
+    border: 1px solid var(--border-bright);
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-size: 13px;
+    z-index: 100;
+    animation: fadeUp 0.3s ease;
+    max-width: 320px;
+    display: none;
+  }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 50;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--card);
+    border: 1px solid var(--border-bright);
+    border-radius: 16px;
+    padding: 28px;
+    max-width: 480px;
+    width: 90%;
+    animation: fadeUp 0.3s ease;
+  }
+
+  .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+
+  .hash-display {
+    background: var(--darker);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    word-break: break-all;
+    color: var(--pink-light);
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 28px 0;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,61,154,0.3); border-radius: 2px; }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+  }
+
+  .empty-icon { font-size: 32px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">◈</div>
+      <div class="logo-text"><span>Shelby</span> Explorer</div>
+    </div>
+    <div class="badge">
+      <div class="badge-dot"></div>
+      shelbynet
+    </div>
+  </header>
+
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat-card">
+      <div class="stat-value" id="statFiles">0</div>
+      <div class="stat-label">Files Stored</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statSize">0 B</div>
+      <div class="stat-label">Total Size</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statTx">0</div>
+      <div class="stat-label">Transactions</div>
+    </div>
+  </div>
+
+  <!-- API Key -->
+  <div class="section">
+    <div class="section-label">// Shelby API Key</div>
+    <div class="input-row">
+      <input type="password" id="apiKey" placeholder="sk-shelby-xxxxxxxxxxxxxxxx" />
+      <button class="btn" onclick="connectWallet()">Connect</button>
+    </div>
+    <div style="margin-top:8px; font-family:'DM Mono',monospace; font-size:11px; color:var(--muted)">
+      Get API key at <a href="https://developers.shelby.xyz" target="_blank" style="color:var(--pink-light)">developers.shelby.xyz</a> — Early Access required
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- Upload -->
+  <div class="section">
+    <div class="section-label">// Upload to Shelby Network</div>
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()"
+      ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+      <div class="dropzone-icon">⬆</div>
+      <div class="dropzone-title">Drop files here or click to browse</div>
+      <div class="dropzone-sub">Any file type · Auto-chunked · Verifiable on-chain</div>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+    </div>
+    <input type="file" id="fileInput" multiple onchange="handleFileSelect(event)">
+  </div>
+
+  <hr class="divider">
+
+  <!-- File List -->
+  <div class="section">
+    <div class="files-header">
+      <div class="files-title">Stored Files</div>
+      <span class="file-count" id="fileCountBadge">0 files</span>
+    </div>
+    <div id="fileList">
+      <div class="empty-state">
+        <div class="empty-icon">◈</div>
+        No files stored yet.<br>Upload your first file above.
+      </div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- Terminal Log -->
+  <div class="section">
+    <div class="section-label">// Activity Log</div>
+    <div class="terminal" id="terminal">
+      <div class="log-line"><span class="log-time">00:00:00</span><span class="log-info">Shelby Explorer initialized</span></div>
+      <div class="log-line"><span class="log-time">00:00:00</span><span class="log-info">Network: shelbynet · SDK: @shelby-protocol/sdk</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Hash Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-title">🔗 File Details</div>
+    <div class="section-label">// Content Hash (CID)</div>
+    <div class="hash-display" id="modalHash"></div>
+    <div class="section-label">// Shelby Network URL</div>
+    <div class="hash-display" id="modalUrl"></div>
+    <div style="display:flex;gap:8px;margin-top:4px">
+      <button class="btn btn-sm" onclick="copyHash()">Copy Hash</button>
+      <button class="btn btn-sm btn-outline" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+let files = [];
+let totalSize = 0;
+let txCount = 0;
+let connected = false;
+let currentHash = '';
+
+// ─────────────────────────────────────────────
+// SHELBY SDK SIMULATION
+// (Replace with real @shelby-protocol/sdk calls)
+// ─────────────────────────────────────────────
+async function shelbyUpload(file, apiKey, onProgress) {
+  // In production, replace this block with:
+  // import { ShelbyClient } from '@shelby-protocol/sdk';
+  // const client = new ShelbyClient({ apiKey });
+  // const result = await client.upload(file, { onProgress });
+  // return result;
+
+  return new Promise((resolve) => {
+    let progress = 0;
+    const interval = setInterval(() => {
+      progress += Math.random() * 25;
+      if (progress >= 100) {
+        progress = 100;
+        clearInterval(interval);
+        // Simulate a real CID hash
+        const hash = 'bafy' + Array.from({length: 52}, () =>
+          'abcdefghijklmnopqrstuvwxyz234567'[Math.floor(Math.random() * 32)]
+        ).join('');
+        resolve({ success: true, hash, size: file.size });
+      }
+      onProgress(Math.min(progress, 100));
+    }, 120);
+  });
+}
+
+// ─────────────────────────────────────────────
+// CONNECT
+// ─────────────────────────────────────────────
+function connectWallet() {
+  const key = document.getElementById('apiKey').value.trim();
+  if (!key) {
+    showToast('⚠️ Please enter your Shelby API key');
+    return;
+  }
+  connected = true;
+  log('info', `Connected · API key: ${key.slice(0,8)}...`);
+  showToast('✅ Connected to Shelby Network!');
+}
+
+// ─────────────────────────────────────────────
+// DRAG & DROP
+// ─────────────────────────────────────────────
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById('dropzone').classList.add('dragover');
+}
+
+function handleDragLeave() {
+  document.getElementById('dropzone').classList.remove('dragover');
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropzone').classList.remove('dragover');
+  processFiles([...e.dataTransfer.files]);
+}
+
+function handleFileSelect(e) {
+  processFiles([...e.target.files]);
+}
+
+// ─────────────────────────────────────────────
+// UPLOAD
+// ─────────────────────────────────────────────
+async function processFiles(newFiles) {
+  if (!connected) {
+    showToast('⚠️ Connect your API key first!');
+    return;
+  }
+
+  for (const file of newFiles) {
+    await uploadFile(file);
+  }
+}
+
+async function uploadFile(file) {
+  const apiKey = document.getElementById('apiKey').value;
+  const id = Date.now() + Math.random();
+
+  log('info', `Uploading: ${file.name} (${formatSize(file.size)})`);
+
+  // Show progress
+  const pw = document.getElementById('progressWrap');
+  const pb = document.getElementById('progressBar');
+  pw.style.display = 'block';
+  pb.style.width = '0%';
+
+  // Add pending item
+  const pendingEntry = {
+    id, name: file.name, size: file.size,
+    type: file.type, status: 'uploading', hash: null, time: new Date()
+  };
+  files.unshift(pendingEntry);
+  renderFiles();
+
+  try {
+    const result = await shelbyUpload(file, apiKey, (p) => {
+      pb.style.width = p + '%';
+      // Update item progress
+      const idx = files.findIndex(f => f.id === id);
+      if (idx !== -1) renderFiles();
+    });
+
+    if (result.success) {
+      const idx = files.findIndex(f => f.id === id);
+      if (idx !== -1) {
+        files[idx].status = 'ok';
+        files[idx].hash = result.hash;
+      }
+      totalSize += file.size;
+      txCount++;
+      updateStats();
+      renderFiles();
+      log('ok', `Stored: ${file.name} → ${result.hash.slice(0, 20)}...`);
+      showToast(`✅ ${file.name} stored on Shelby!`);
+    }
+  } catch(e) {
+    const idx = files.findIndex(f => f.id === id);
+    if (idx !== -1) files[idx].status = 'error';
+    renderFiles();
+    log('err', `Failed: ${file.name} — ${e.message}`);
+    showToast(`❌ Upload failed: ${file.name}`);
+  } finally {
+    setTimeout(() => { pw.style.display = 'none'; pb.style.width = '0%'; }, 800);
+  }
+}
+
+// ─────────────────────────────────────────────
+// RENDER
+// ─────────────────────────────────────────────
+function renderFiles() {
+  const list = document.getElementById('fileList');
+  document.getElementById('fileCountBadge').textContent = `${files.length} file${files.length !== 1 ? 's' : ''}`;
+
+  if (files.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">◈</div>No files stored yet.<br>Upload your first file above.</div>`;
+    return;
+  }
+
+  list.innerHTML = files.map(f => `
+    <div class="file-item">
+      <div class="file-icon">${getFileIcon(f.type)}</div>
+      <div class="file-info">
+        <div class="file-name">${f.name}</div>
+        <div class="file-meta">
+          <span>${formatSize(f.size)}</span>
+          <span>${formatTime(f.time)}</span>
+          ${f.hash ? `<span class="file-hash" onclick="showHash('${f.hash}', '${f.name}')">${f.hash.slice(0,16)}…</span>` : ''}
+        </div>
+      </div>
+      <div class="file-actions">
+        <span class="status-chip status-${f.status}">${f.status === 'uploading' ? '<span class="spinner"></span>uploading' : f.status}</span>
+        ${f.hash ? `<button class="btn btn-sm btn-outline" onclick="downloadFile('${f.id}')">↓</button>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateStats() {
+  document.getElementById('statFiles').textContent = files.filter(f => f.status === 'ok').length;
+  document.getElementById('statSize').textContent = formatSize(totalSize);
+  document.getElementById('statTx').textContent = txCount;
+}
+
+// ─────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────
+function getFileIcon(type) {
+  if (!type) return '📄';
+  if (type.startsWith('image/')) return '🖼';
+  if (type.startsWith('video/')) return '🎬';
+  if (type.startsWith('audio/')) return '🎵';
+  if (type.includes('pdf')) return '📑';
+  if (type.includes('json')) return '{ }';
+  if (type.includes('zip') || type.includes('tar')) return '📦';
+  if (type.includes('text')) return '📝';
+  return '📄';
+}
+
+function formatSize(bytes) {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B','KB','MB','GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
+
+function formatTime(d) {
+  return d ? d.toLocaleTimeString('vi-VN', {hour:'2-digit',minute:'2-digit'}) : '';
+}
+
+function log(type, msg) {
+  const terminal = document.getElementById('terminal');
+  const time = new Date().toLocaleTimeString('vi-VN', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const div = document.createElement('div');
+  div.className = 'log-line';
+  div.innerHTML = `<span class="log-time">${time}</span><span class="log-${type}">${msg}</span>`;
+  terminal.appendChild(div);
+  terminal.scrollTop = terminal.scrollHeight;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.style.display = 'none', 3000);
+}
+
+function showHash(hash, name) {
+  currentHash = hash;
+  document.getElementById('modalHash').textContent = hash;
+  document.getElementById('modalUrl').textContent = `https://api.shelbynet.shelby.xyz/shelby/objects/${hash}`;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modalOverlay')) {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+}
+
+function copyHash() {
+  navigator.clipboard.writeText(currentHash);
+  showToast('📋 Hash copied!');
+}
+
+function downloadFile(id) {
+  const file = files.find(f => f.id == id);
+  if (!file) return;
+  // In production: client.download(file.hash)
+  log('info', `Download requested: ${file.name}`);
+  showToast(`⬇️ Fetching ${file.name} from Shelby network...`);
+}
+</script>
+</body>
+</html>
